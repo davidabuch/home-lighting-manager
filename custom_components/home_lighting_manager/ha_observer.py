@@ -347,8 +347,10 @@ class HomeAssistantShadowObserver:
             return observation
         # A closed guard cannot authorize suppressing a direct user command.
         # Context-less delayed Hue telemetry can still match the dispatch receipt.
-        if (observation.evidence.attribution_source is IntentAttributionSource.HOME_ASSISTANT_USER
-                and not self.hass.states.is_state(marker, STATE_ON)):
+        if (
+            observation.evidence.attribution_source is IntentAttributionSource.HOME_ASSISTANT_USER
+            and not self.hass.states.is_state(marker, STATE_ON)
+        ):
             return observation
         return replace(observation, evidence=replace(
             observation.evidence, renderer_consequence=True,
@@ -441,7 +443,7 @@ class HomeAssistantShadowObserver:
                 for guard_id, marked_operation, created_at in receipts
                 if 0 <= (now - created_at).total_seconds()
                 <= RENDERER_ATTRIBUTION_TTL_SECONDS
-                            ),
+            ),
             maxlen=16,
         )
         if not valid:

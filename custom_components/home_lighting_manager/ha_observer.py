@@ -345,6 +345,13 @@ class HomeAssistantShadowObserver:
         marker = self._active_guard_for_ha_consequence(entity_id, observation.operation)
         if marker is None:
             return observation
+        # A closed guard cannot authorize suppressing a direct user command.
+        # Context-less delayed Hue telemetry can still match the dispatch receipt.
+        if (
+            observation.evidence.attribution_source is IntentAttributionSource.HOME_ASSISTANT_USER
+            and not self.hass.states.is_state(marker, STATE_ON)
+        ):
+            return observation
         return replace(observation, evidence=replace(
             observation.evidence, renderer_consequence=True,
             kind=(observation.evidence.kind
@@ -422,7 +429,7 @@ class HomeAssistantShadowObserver:
     def _active_guard_for_ha_consequence(
         self, entity_id: str, operation: str
     ) -> str | None:
-        """Return active guard only when telemetry matches the renderer command."""
+        """Return the dispatch guard for an unexpired matching command receipt."""
         receipts = self._guarded_ha_consequence_entities.get(entity_id)
         if not receipts:
             return None
@@ -436,7 +443,6 @@ class HomeAssistantShadowObserver:
                 for guard_id, marked_operation, created_at in receipts
                 if 0 <= (now - created_at).total_seconds()
                 <= RENDERER_ATTRIBUTION_TTL_SECONDS
-                and self.hass.states.is_state(guard_id, STATE_ON)
             ),
             maxlen=16,
         )

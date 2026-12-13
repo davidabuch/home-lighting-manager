@@ -3,10 +3,11 @@ import pytest
 from homeassistant.core import State
 
 from custom_components.home_lighting_manager.ha_observer import (
-    TREE_GROUP, TREE_LIGHT, _member_entity_ids,
+    TREE_GROUP,
+    TREE_LIGHT,
+    _member_entity_ids,
 )
 from custom_components.home_lighting_reconciliation.engine import verify
-
 
 SCENE = "scene.christmas_tree_christmas_tree_under_the_tree"
 SURFACE = "christmas_tree"

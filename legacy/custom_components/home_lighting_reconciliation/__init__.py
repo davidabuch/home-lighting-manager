@@ -14,13 +14,29 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    ALL_SURFACES, CONTROL, DOMAIN, EVALUATORS, HLM_DIAGNOSTIC, SIGNAL, SURFACES,
-    TRANSIENTS, TREE_GROUP, TREE_LIGHT, TREE_SCENE, TREE_SURFACE,
+    ALL_SURFACES,
+    CONTROL,
+    DOMAIN,
+    EVALUATORS,
+    HLM_DIAGNOSTIC,
+    SIGNAL,
+    SURFACES,
+    TRANSIENTS,
+    TREE_GROUP,
+    TREE_LIGHT,
+    TREE_SCENE,
+    TREE_SURFACE,
 )
 from .engine import ALL_GROUPS as GROUPS
 from .engine import LIQUOR, commands_in, verify
 from .hue import HueEvidence
-from .rendering import mark_command_consequence, mark_scene_targets, project_owners, projection, render
+from .rendering import (
+    mark_command_consequence,
+    mark_scene_targets,
+    project_owners,
+    projection,
+    render,
+)
 from .runtime import Reconciler
 
 _LOGGER = logging.getLogger(__name__)

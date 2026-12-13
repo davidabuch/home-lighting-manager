@@ -24,6 +24,7 @@ from .attribution_correlation import (
 )
 from .ha_observer import (
     EXTERNAL_BURST_WINDOW_SECONDS,
+    TREE_GROUP,
     HomeAssistantShadowObserver,
     _appearance_from_state,
 )
@@ -43,6 +44,7 @@ _SURFACE_GUARDS: tuple[tuple[str, str], ...] = (
     ("light.front_eve_zone", "input_boolean.home_lighting_ha_guard_front_eve"),
     ("light.holiday_path", "input_boolean.home_lighting_ha_guard_path"),
     ("light.holiday_backyard", "input_boolean.home_lighting_ha_guard_backyard"),
+    (TREE_GROUP, "input_boolean.home_lighting_ha_guard_christmas_tree"),
 )
 
 # Home Hue Scene Monitor exposes one authoritative timestamp sensor per commissioned

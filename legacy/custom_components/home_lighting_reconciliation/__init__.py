@@ -13,10 +13,14 @@ from homeassistant.helpers import discovery
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import CONTROL, DOMAIN, EVALUATORS, HLM_DIAGNOSTIC, SIGNAL, SURFACES, TRANSIENTS
-from .engine import GROUPS, LIQUOR, commands_in, verify
+from .const import (
+    ALL_SURFACES, CONTROL, DOMAIN, EVALUATORS, HLM_DIAGNOSTIC, SIGNAL, SURFACES,
+    TRANSIENTS, TREE_GROUP, TREE_LIGHT, TREE_SCENE, TREE_SURFACE,
+)
+from .engine import ALL_GROUPS as GROUPS
+from .engine import LIQUOR, commands_in, verify
 from .hue import HueEvidence
-from .rendering import mark_command_consequence, mark_scene_targets, project_owners, render
+from .rendering import mark_command_consequence, mark_scene_targets, project_owners, projection, render
 from .runtime import Reconciler
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +47,13 @@ class Adapter:
         self.known_members = {*GROUPS.values(), LIQUOR}
         self.last_logged = None
         self.last_evidence = ({}, {})
+
+    def surfaces(self):
+        """Enable the seasonal scope only while its exact Hue room is present."""
+        group = self.hass.states.get(TREE_GROUP)
+        if group and set(group.attributes.get("entity_id", ())) == {TREE_LIGHT}:
+            return ALL_SURFACES
+        return SURFACES
 
     def render_note(self, surface, reason, entities):
         self.runner.diag["last_render"] = {
@@ -74,7 +85,7 @@ class Adapter:
             execute,
             schema=vol.Schema(
                 {
-                    vol.Required("surface"): vol.In(SURFACES),
+                    vol.Required("surface"): vol.In(ALL_SURFACES),
                     vol.Required("command"): vol.In(
                         ("light.turn_on", "light.turn_off", "scene.turn_on")
                     ),
@@ -94,7 +105,7 @@ class Adapter:
         component = self.hass.data.get("script")
         result = {}
         for name in [
-            *("home_lighting_apply_" + s + "_baseline" for s in SURFACES),
+            *("home_lighting_apply_" + s + "_baseline" for s in self.surfaces()),
             "home_lighting_liquor_white",
         ]:
             entity = component.get_entity("script." + name) if component else None
@@ -122,13 +133,22 @@ class Adapter:
 
     def suppression(self):
         blocked = {}
+        active = set(self.surfaces())
+        if TREE_SURFACE in active:
+            try:
+                view = projection(self.hass)
+                ready = set(view.get("groups", {}).get(TREE_GROUP, ())) == {TREE_LIGHT}
+            except ValueError:
+                ready = False
+            if not ready:
+                blocked[TREE_SURFACE] = "missing ownership evidence: Christmas tree projection"
         for entity, surfaces in {**TRANSIENTS, **EVALUATORS}.items():
             state = self.hass.states.get(entity)
             if state is None or "current" not in state.attributes:
-                for surface in surfaces:
+                for surface in set(surfaces) & active:
                     blocked[surface] = "missing lifecycle evidence: " + entity
             elif state.attributes["current"] > 0:
-                for surface in surfaces:
+                for surface in set(surfaces) & active:
                     blocked[surface] = "transient/restoration: " + entity
         # Missing ownership inputs must never be interpreted as OFF by Jinja.
         for entity in CONTROL:
@@ -142,7 +162,7 @@ class Adapter:
                     surfaces = ["backyard"]
                 elif "49ers" in entity:
                     surfaces = ["main_area", "front_eve"]
-                for surface in surfaces or SURFACES:
+                for surface in (set(surfaces) or active) & active:
                     blocked[surface] = "missing ownership evidence: " + entity
         return blocked
 
@@ -150,7 +170,7 @@ class Adapter:
         result = await self.hass.services.async_call(
             "script", "home_lighting_resolve_owners", {}, blocking=True, return_response=True
         )
-        if not result or not all(s in result for s in SURFACES):
+        if not result or not all(s in result for s in self.surfaces()):
             raise ValueError("Owner resolution failed")
         return result
 
@@ -218,7 +238,7 @@ class Adapter:
         blocked = self.suppression()
         active = [
             s
-            for s in SURFACES
+            for s in self.surfaces()
             if s not in blocked and owners[s]["owner"] not in ("sync", "manual", "spa")
         ]
         scenes = []
@@ -246,7 +266,7 @@ class Adapter:
         current = self.with_legacy_overlay_exclusions(current)
         metadata = self.with_scene_monitor_corroboration(current, metadata)
         if current != owners:
-            blocked = {s: "ownership changed during inspection" for s in SURFACES}
+            blocked = {s: "ownership changed during inspection" for s in self.surfaces()}
         else:
             blocked = self.suppression()
         states = {
@@ -356,13 +376,18 @@ class Adapter:
         if (not valid() or after_mark != current or self.active_scripts() != scripts
             or command.surface in self.suppression()):
             return False
-        await self.hass.services.async_call(
-            domain,
-            service,
-            {"entity_id": command.entity, **command.data},
-            blocking=True,
-            context=context,
-        )
+        if command.surface == TREE_SURFACE and domain == "scene":
+            if command.entity != TREE_SCENE or set(metadata[command.entity]["actions"]) != {TREE_LIGHT}:
+                return False
+            await self.hass.services.async_call(
+                "hue", "activate_scene", {"entity_id": TREE_SCENE, "dynamic": True},
+                blocking=True, context=context,
+            )
+        else:
+            await self.hass.services.async_call(
+                domain, service, {"entity_id": command.entity, **command.data},
+                blocking=True, context=context,
+            )
         return True
 
     @callback

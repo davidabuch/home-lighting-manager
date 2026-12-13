@@ -4,6 +4,11 @@ DOMAIN = "home_lighting_reconciliation"
 SIGNAL = DOMAIN + "_updated"
 HLM_DIAGNOSTIC = "sensor.home_lighting_manager_shadow_health"
 SURFACES = ("main_area", "front_eve", "path", "backyard")
+TREE_SURFACE = "christmas_tree"
+TREE_LIGHT = "light.festavia_string_lights_1"
+TREE_GROUP = "light.christmas_tree_christmas_tree"
+TREE_SCENE = "scene.christmas_tree_christmas_tree_under_the_tree"
+ALL_SURFACES = (*SURFACES, TREE_SURFACE)
 TRANSIENTS = {
     "automation.49ers_live_game_lighting_and_score_celebration": ("main_area", "front_eve"),
     "automation.pool_and_hot_tub_ready_light_alert": ("main_area",),
@@ -15,7 +20,8 @@ EVALUATORS = {
     "script.home_lighting_evaluate_and_apply": ("main_area", "front_eve"),
     "script.home_lighting_apply_path_state": ("path",),
     "script.home_lighting_evaluate_backyard": ("backyard",),
-    "automation.home_lighting_daily_schedule": SURFACES,
+    "automation.home_lighting_daily_schedule": ALL_SURFACES,
+    "script.home_lighting_evaluate_christmas_tree": (TREE_SURFACE,),
 }
 CONTROL = {
     *(f"input_boolean.home_lighting_{s}_window" for s in SURFACES),
@@ -45,6 +51,7 @@ GROUP_ALIASES = {
     "front_eve": ("light.front_eve_zone",),
     "path": ("light.holiday_path", "light.driveway_path_lights"),
     "backyard": ("light.holiday_backyard", "light.backyard"),
+    TREE_SURFACE: (TREE_GROUP,),
 }
 
 SCENE_EVIDENCE_PENDING = "different or unknown latest recall; possible Manual intent"

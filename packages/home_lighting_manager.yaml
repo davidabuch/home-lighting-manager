@@ -354,7 +354,9 @@ script:
         and holiday_backyard_scene else 'daily' if is_state('input_boolean.home_lighting_backyard_window',
         'on') else 'off' }}
       christmas_tree_enabled: >-
-        {{ state_attr('light.christmas_tree_christmas_tree', 'entity_id') == ['light.festavia_string_lights_1'] }}
+        {{ ((state_attr('light.christmas_tree_christmas_tree', 'entity_id') or []) | list)
+           == ['light.festavia_string_lights_1']
+           and states('input_boolean.home_lighting_main_area_window') in ['on', 'off'] }}
       owner_christmas_tree: >-
         {{ 'daily' if main_area_baseline_eligible else 'off' }}
       owners:

@@ -41,6 +41,25 @@ async def test_tree_uses_daily_window_not_holiday_game_or_sync(rig):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("members", [[TREE_LIGHT], (TREE_LIGHT,)])
+async def test_tree_accepts_live_immutable_hue_membership(rig, members):
+    rig.set(TREE_GROUP, "on", {"entity_id": members})
+    rig.set(TREE_LIGHT, "on")
+    for window in ("off", "on"):
+        rig.set(WINDOW, window)
+        owners = (await rig.run("home_lighting_resolve_owners")).service_response
+        assert owners[SURFACE]["enabled"]
+        assert owners[SURFACE]["owner"] == ("daily" if window == "on" else "off")
+    rig.set(WINDOW, "unavailable")
+    owners = (await rig.run("home_lighting_resolve_owners")).service_response
+    assert not owners[SURFACE]["enabled"]
+    rig.set(WINDOW, "off")
+    rig.set(TREE_GROUP, "unavailable")
+    owners = (await rig.run("home_lighting_resolve_owners")).service_response
+    assert not owners[SURFACE]["enabled"]
+
+
+@pytest.mark.asyncio
 async def test_tree_native_dynamic_dispatch_and_manual_protection(rig):
     rig.set(TREE_GROUP, "off", {"entity_id": [TREE_LIGHT]})
     rig.set(TREE_LIGHT, "off")

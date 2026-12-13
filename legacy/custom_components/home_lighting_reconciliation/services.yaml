@@ -13,6 +13,7 @@ render:
             - front_eve
             - path
             - backyard
+            - christmas_tree
     command:
       name: Command
       description: Lighting service to execute after ownership filtering.

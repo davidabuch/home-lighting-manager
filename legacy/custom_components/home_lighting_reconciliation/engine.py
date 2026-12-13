@@ -7,7 +7,7 @@ Hue actions/topology are fetched at check time; observed colours are never truth
 from dataclasses import dataclass, field
 from typing import Any
 
-from .const import SURFACES
+from .const import SURFACES, TREE_GROUP, TREE_LIGHT, TREE_SCENE, TREE_SURFACE
 
 GROUPS = dict(
     zip(
@@ -21,6 +21,7 @@ GROUPS = dict(
         strict=True,
     )
 )
+ALL_GROUPS = {**GROUPS, TREE_SURFACE: TREE_GROUP}
 LIQUOR = "light.living_room_liquor_cabinet_light"
 
 
@@ -110,7 +111,8 @@ def verify(owners, states, scripts, members, scene_info, suppressed=None):
     out = Check()
     suppressed = suppressed or {}
     door = owners["liquor_cabinet"]["owner"] == "door"
-    for surface in SURFACES:
+    surfaces = (*SURFACES, TREE_SURFACE) if owners.get(TREE_SURFACE, {}).get("enabled") else SURFACES
+    for surface in surfaces:
         owner = owners[surface]["owner"]
         manual_entities = set(owners[surface].get("manual_entities", []))
         manual_entities.update(owners[surface].get("excluded_entities", []))
@@ -127,6 +129,9 @@ def verify(owners, states, scripts, members, scene_info, suppressed=None):
             continue
         if surface not in members or not members[surface]:
             out.issues.append({"surface": surface, "error": "unresolved group membership"})
+            continue
+        if surface == TREE_SURFACE and set(members[surface]) != {TREE_LIGHT}:
+            out.issues.append({"surface": surface, "error": "Christmas tree room is not isolated"})
             continue
         pending_intent = set(owners[surface].get("pending_intent_entities", ()))
         if pending_intent:
@@ -227,7 +232,12 @@ def _scene(out, surface, scene, states, scene_info, members, door, protected=Non
         )
         return
     # Do not turn a missed external recall into an automatic takeover.
-    if not info.get("latest"):
+    tree_off = (surface == TREE_SURFACE and scene == TREE_SCENE
+                and set(members) == {TREE_LIGHT}
+                and states.get(TREE_LIGHT, {}).get("state") == "off")
+    # A released Manual appearance can leave a different prior scene in Hue history.
+    # Only this isolated, currently OFF light may reacquire its daily scene in that case.
+    if not info.get("latest") and not tree_off:
         out.issues.append(
             {
                 "surface": surface,
@@ -262,6 +272,10 @@ def _scene(out, surface, scene, states, scene_info, members, door, protected=Non
             "light.turn_on" if on else "light.turn_off",
             {},
         )
+        if (surface == TREE_SURFACE and on and available and not diff
+                and states[entity].get("attributes", {}).get("dynamics") != "dynamic_palette"):
+            diff = {"dynamics": {"expected": "dynamic_palette",
+                                 "actual": states[entity].get("attributes", {}).get("dynamics")}}
         if diff:
             out.issues.append({"surface": surface, "entity": entity, "difference": diff})
             drift |= available

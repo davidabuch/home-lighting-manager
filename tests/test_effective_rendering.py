@@ -17,6 +17,7 @@ EVALUATE = dict(
     front_eve="home_lighting_evaluate_and_apply",
     path="home_lighting_apply_path_state",
     backyard="home_lighting_evaluate_backyard",
+    christmas_tree="home_lighting_evaluate_christmas_tree",
 )
 
 

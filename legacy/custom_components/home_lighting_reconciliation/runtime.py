@@ -2,7 +2,7 @@
 
 import asyncio
 
-from .const import SCENE_EVIDENCE_PENDING
+from .const import SCENE_EVIDENCE_PENDING, SURFACES, TREE_SURFACE
 
 
 def _retryable_evidence_gap(check):
@@ -69,7 +69,11 @@ class Reconciler:
                     unresolved=check.issues,
                     intentionally_unmanaged=check.skipped,
                 )
-                self.diag.update({"owner_" + s: owners[s]["owner"] for s in ("main_area", "front_eve", "path", "backyard")})
+                self.diag.update({"owner_" + s: owners[s]["owner"] for s in SURFACES})
+                if owners.get(TREE_SURFACE, {}).get("enabled"):
+                    self.diag["owner_" + TREE_SURFACE] = owners[TREE_SURFACE]["owner"]
+                else:
+                    self.diag.pop("owner_" + TREE_SURFACE, None)
                 if not check.issues:
                     self.diag.update(health="repaired" if repaired else "healthy", last_error=None)
                     break

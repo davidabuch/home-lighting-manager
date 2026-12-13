@@ -109,6 +109,10 @@ input_boolean:
   home_lighting_ha_guard_backyard:
     name: "Home Lighting HA Guard Backyard"
 
+  home_lighting_ha_guard_christmas_tree:
+    name: "Home Lighting HA Guard Christmas Tree"
+    initial: false
+
 
   # ============================================================
   # LIQUOR CABINET MANUAL-STATE SNAPSHOT
@@ -264,7 +268,7 @@ script:
           {% endif %}
         {% endfor %}
         {% for entity in hlm_reconciliation_protected_entities %}
-          {% if entity not in ns.entities %}
+          {% if entity not in ns.entities and entity != "light.festavia_string_lights_1" %}
             {% set ns.entities = ns.entities + [entity] %}
           {% endif %}
         {% endfor %}
@@ -349,7 +353,15 @@ script:
         'on') and not hlm_backyard_managed else 'spa' if is_state('input_boolean.spa_gauge_active', 'on') else 'holiday' if holiday_active
         and holiday_backyard_scene else 'daily' if is_state('input_boolean.home_lighting_backyard_window',
         'on') else 'off' }}
+      christmas_tree_enabled: >-
+        {{ state_attr('light.christmas_tree_christmas_tree', 'entity_id') == ['light.festavia_string_lights_1'] }}
+      owner_christmas_tree: >-
+        {{ 'daily' if main_area_baseline_eligible else 'off' }}
       owners:
+        christmas_tree:
+          enabled: '{{ christmas_tree_enabled }}'
+          owner: '{{ owner_christmas_tree }}'
+          scene: scene.christmas_tree_christmas_tree_under_the_tree
         main_area:
           owner: '{{ owner_main_area }}'
           scene: '{{ ''scene.holiday_main_area_49ers'' if owner_main_area == ''49ers'' else holiday_main_scene
@@ -822,6 +834,50 @@ script:
   # COMBINED DAILY BASELINE
   # Useful for manual tests and future restoration workflows.
   # ============================================================
+
+  # Independent seasonal scope: shares only the Main Area daily window.
+  home_lighting_apply_christmas_tree_baseline:
+    alias: Home Lighting - Apply Christmas Tree Baseline
+    mode: restart
+    sequence:
+      - action: home_lighting_reconciliation.render
+        data:
+          surface: christmas_tree
+          expected_owner: daily
+          command: scene.turn_on
+          entity_id: scene.christmas_tree_christmas_tree_under_the_tree
+
+  home_lighting_christmas_tree_off:
+    alias: Home Lighting - Christmas Tree Off
+    mode: restart
+    sequence:
+      - action: home_lighting_reconciliation.render
+        data:
+          surface: christmas_tree
+          expected_owner: "off"
+          command: light.turn_off
+          entity_id: light.festavia_string_lights_1
+          parameters:
+            transition: 0
+
+  home_lighting_evaluate_christmas_tree:
+    alias: Home Lighting - Evaluate Christmas Tree
+    mode: restart
+    sequence:
+      - action: script.home_lighting_resolve_owners
+        response_variable: current
+      - if:
+          - condition: template
+            value_template: "{{ current.christmas_tree.enabled }}"
+        then:
+          - if:
+              - condition: state
+                entity_id: input_boolean.home_lighting_main_area_window
+                state: "on"
+            then:
+              - action: script.home_lighting_apply_christmas_tree_baseline
+            else:
+              - action: script.home_lighting_christmas_tree_off
 
   home_lighting_apply_daily_baseline:
     alias: "Home Lighting - Apply Daily Baseline"
@@ -1341,6 +1397,20 @@ automation:
   # HA-owned transitions are ignored while the matching guard
   # is active.
   # ==========================================================
+
+  - id: home_lighting_ha_guard_christmas_tree_auto_clear_v1
+    alias: Home Lighting - HA Guard Christmas Tree Auto Clear
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.home_lighting_ha_guard_christmas_tree
+        to: "on"
+    actions:
+      - delay:
+          seconds: 8
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.home_lighting_ha_guard_christmas_tree
 
   - id: home_lighting_manual_ownership_detector_v1
     alias: "Home Lighting - Manual Ownership Detector"
@@ -2281,6 +2351,17 @@ automation:
       - action: script.home_lighting_apply_path_state
 
       - action: script.home_lighting_evaluate_backyard
+
+      # Tree is not a Holiday/49ers/Sync target. Only shared daily boundaries
+      # or startup may request its baseline; the reconciler handles releases.
+      - if:
+          - condition: trigger
+            id:
+              - startup_reconcile
+              - main_area_window
+              - overnight_boundary
+        then:
+          - action: script.home_lighting_evaluate_christmas_tree
 
 
 # ============================================================

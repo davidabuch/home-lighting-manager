@@ -8,7 +8,7 @@ not a whole scene followed by restoration of protected members.
 
 from copy import deepcopy
 
-from .const import GROUP_ALIASES, HLM_DIAGNOSTIC
+from .const import GROUP_ALIASES, HLM_DIAGNOSTIC, TREE_GROUP, TREE_LIGHT, TREE_SCENE, TREE_SURFACE
 from .engine import LIQUOR, commands_in
 
 HLM_DOMAIN = "home_lighting_manager"
@@ -205,6 +205,12 @@ async def render(adapter, surface, service, entities, parameters, context, expec
     owners = await adapter.owners()
     if not projection_current(hass, initial):
         return
+    if surface == TREE_SURFACE and (
+        not owners.get(surface, {}).get("enabled")
+        or set(initial.get("groups", {}).get(TREE_GROUP, ())) != {TREE_LIGHT}
+    ):
+        adapter.render_note(surface, "tree_scope_not_ready", entities)
+        return
     if expected_owner is not None and owners[surface]["owner"] != expected_owner:
         adapter.render_note(surface, "obsolete_automatic_owner", entities)
         return
@@ -235,7 +241,7 @@ async def render(adapter, surface, service, entities, parameters, context, expec
         adapter.render_note(surface, "stale_plan", entities)
         return
     group = set(members.get(surface, ()))
-    if not group:
+    if not group or (surface == TREE_SURFACE and group != {TREE_LIGHT}):
         adapter.render_note(surface, "unresolved_membership", entities)
         return
     current = project_owners(hass, owners, members)[surface]
@@ -314,15 +320,25 @@ async def render(adapter, surface, service, entities, parameters, context, expec
                     ):
                         adapter.render_note(surface, "unavailable_scene_member", [scene])
                         return
-                    await hass.services.async_call(
-                        "scene",
-                        "turn_on",
-                        {"entity_id": scene, **parameters},
-                        blocking=True,
-                        context=context,
-                    )
+                    if surface == TREE_SURFACE:
+                        if scene != TREE_SCENE or set(actions) != {TREE_LIGHT}:
+                            adapter.render_note(surface, "tree_scene_crosses_scope", [scene])
+                            return
+                        await hass.services.async_call(
+                            "hue", "activate_scene", {"entity_id": scene, "dynamic": True},
+                            blocking=True, context=context,
+                        )
+                    else:
+                        await hass.services.async_call(
+                            "scene", "turn_on", {"entity_id": scene, **parameters},
+                            blocking=True, context=context,
+                        )
                     adapter.render_note(surface, "native_scene", [scene])
             else:
+                if surface == TREE_SURFACE:
+                    # A single physical string cannot be partially recalled as a dynamic scene.
+                    adapter.render_note(surface, "tree_scene_not_fully_eligible", [scene])
+                    continue
                 await mark_scene_targets(hass, actions, targets, guard_entity)
                 applied = await adapter.hue.apply_actions(
                     info, protected=set(actions) - targets, valid=valid

@@ -48,17 +48,23 @@ DOMAIN = "home_lighting_manager"
 CONF_SHADOW_ENTITIES = "shadow_entities"
 CONF_MANUAL_PRECEDENCE = "manual_precedence"
 CONF_SURFACE_EXCLUSIONS = "surface_exclusions"
+TREE_SURFACE = "christmas_tree"
+TREE_GROUP = "light.christmas_tree_christmas_tree"
+TREE_LIGHT = "light.festavia_string_lights_1"
+TREE_WINDOW = "input_boolean.home_lighting_main_area_window"
 MANAGED_SURFACE_GROUPS = {
     "main_area": "light.holiday_main_area",
     "front_eve": "light.front_eve_zone",
     "path": "light.holiday_path",
     "backyard": "light.holiday_backyard",
+    TREE_SURFACE: TREE_GROUP,
 }
 MANAGED_SURFACE_GUARDS = {
     "main_area": "input_boolean.home_lighting_ha_guard_main_area",
     "front_eve": "input_boolean.home_lighting_ha_guard_front_eve",
     "path": "input_boolean.home_lighting_ha_guard_path",
     "backyard": "input_boolean.home_lighting_ha_guard_backyard",
+    TREE_SURFACE: "input_boolean.home_lighting_ha_guard_christmas_tree",
 }
 SURFACE_MEMBERSHIP_REMOVAL_CONFIRM_SECONDS = 5.0
 SURFACE_MANUAL_PRECEDENCE = 250
@@ -280,6 +286,19 @@ class HomeAssistantShadowObserver:
 
     async def _async_state_changed(self, event: Event) -> None:
         entity_id = event.data.get("entity_id")
+        if entity_id == TREE_WINDOW:
+            old = event.data.get("old_state")
+            new = event.data.get("new_state")
+            if old and new and old.state == STATE_OFF and new.state == STATE_ON:
+                # A fresh evening releases only this scope's Manual-OFF, never another surface.
+                layers = self.runtime.engine.layers(TREE_LIGHT)
+                for layer in layers:
+                    if layer.kind is LayerKind.MANUAL_OFF:
+                        self.runtime.engine.remove_layer(TREE_LIGHT, layer.layer_id)
+                self.runtime.engine.reset_group_off_for_members(frozenset({TREE_LIGHT}))
+                if any(layer.kind is LayerKind.MANUAL_OFF for layer in layers):
+                    await self.async_save()
+            return
         if entity_id in MANAGED_SURFACE_GROUPS.values():
             self._refresh_topology_cache()
         if entity_id not in self.entity_ids:
@@ -557,6 +576,10 @@ class HomeAssistantShadowObserver:
             exclusions = set(self.surface_exclusions.get(surface, ()))
             previous = set(persisted.get(surface, ())) - exclusions
             raw = cache.get(group_id, ())
+            if surface == TREE_SURFACE:
+                # A seasonal room is opt-in by exact physical membership, not by its name.
+                raw = (TREE_LIGHT,) if set(raw) == {TREE_LIGHT} else ()
+                previous &= {TREE_LIGHT}
             observed = set(raw) - exclusions
             active = tuple(sorted(previous | observed))
             if active:
@@ -576,7 +599,9 @@ class HomeAssistantShadowObserver:
             current_surface_members | historical_surface_members | set(persisted_seen)
         )
         static_entities = set(self._configured_entity_ids) - self._surface_seen_members
-        desired = frozenset(static_entities | current_surface_members)
+        # Include the tree room receipt in observation, while only its physical light has precedence.
+        tree_aggregate = {TREE_GROUP} if self._surface_members_by_group.get(TREE_GROUP) else set()
+        desired = frozenset(static_entities | current_surface_members | tree_aggregate)
         if len(desired) > MAX_ENTITIES:
             raise ValueError("dynamic surface membership exceeds entity capacity")
         self.entity_ids = desired
@@ -606,6 +631,8 @@ class HomeAssistantShadowObserver:
 
         for surface, group_id in MANAGED_SURFACE_GROUPS.items():
             raw = cache.get(group_id)
+            if surface == TREE_SURFACE and set(raw or ()) != {TREE_LIGHT}:
+                continue
             if not raw:
                 continue
             observed = tuple(
@@ -663,7 +690,9 @@ class HomeAssistantShadowObserver:
         # Once an entity has been observed as a canonical surface member, surface
         # topology—not the historical shadow_entities list—governs its membership.
         static_entities = set(self._configured_entity_ids) - self._surface_seen_members
-        desired = frozenset(static_entities | current_surface_members)
+        # Include the tree room receipt in observation, while only its physical light has precedence.
+        tree_aggregate = {TREE_GROUP} if self._surface_members_by_group.get(TREE_GROUP) else set()
+        desired = frozenset(static_entities | current_surface_members | tree_aggregate)
         if len(desired) > MAX_ENTITIES:
             raise ValueError("dynamic surface membership exceeds entity capacity")
 
@@ -1022,6 +1051,11 @@ def _member_entity_ids_for_observation(
 
 def _member_entity_ids(state: State) -> tuple[str, ...]:
     """Return direct light-aggregate membership exposed by Home Assistant, if any."""
+    # Festavia segments are parts of one physical light, not independently owned bulbs.
+    if state.entity_id == TREE_LIGHT:
+        return ()
+    if state.entity_id == TREE_GROUP and tuple(state.attributes.get("entity_id") or ()) != (TREE_LIGHT,):
+        return ()
     raw = state.attributes.get("entity_id")
     if not _is_membership_container(raw):
         raw = state.attributes.get("group_entities")

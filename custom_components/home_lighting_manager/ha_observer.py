@@ -1054,6 +1054,8 @@ def _member_entity_ids(state: State) -> tuple[str, ...]:
     # Festavia segments are parts of one physical light, not independently owned bulbs.
     if state.entity_id == TREE_LIGHT:
         return ()
+    if state.entity_id == TREE_GROUP and tuple(state.attributes.get("entity_id") or ()) != (TREE_LIGHT,):
+        return ()
     raw = state.attributes.get("entity_id")
     if not _is_membership_container(raw):
         raw = state.attributes.get("group_entities")

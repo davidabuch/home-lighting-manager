@@ -25,6 +25,7 @@ from .attribution_correlation import (
 from .ha_observer import (
     EXTERNAL_BURST_WINDOW_SECONDS,
     TREE_GROUP,
+    TREE_LIGHT,
     HomeAssistantShadowObserver,
     _appearance_from_state,
 )
@@ -64,6 +65,11 @@ _SCENE_RECALL_SOURCES: dict[str, tuple[str, str, str | None]] = {
     "sensor.path_last_recall": (
         "light.holiday_path",
         "input_boolean.home_lighting_ha_guard_path",
+        None,
+    ),
+    "sensor.christmas_tree_last_recall": (
+        TREE_GROUP,
+        "input_boolean.home_lighting_ha_guard_christmas_tree",
         None,
     ),
     "sensor.backyard_last_recall": (
@@ -228,7 +234,9 @@ class PromotingHomeAssistantShadowObserver(HomeAssistantShadowObserver):
             for entity_id in self._topology_members.get(aggregate_id, ())
             if entity_id in self.entity_ids
         )
-        if not members:
+        if not members or (aggregate_id == TREE_GROUP and set(members) != {TREE_LIGHT}):
+            return
+        if aggregate_id == TREE_GROUP and set(self._topology_members.get(TREE_GROUP, ())) != {TREE_LIGHT}:
             return
 
         # A recall is the authoritative receipt for this surface. Discard provisional

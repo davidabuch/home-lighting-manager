@@ -11,9 +11,9 @@ Its five Hue segment entities are not independent ownership leaves.
   only this tree's Manual-OFF.
 - Fail closed if room membership expands, projection is missing, or the scene's
   actions cannot be resolved exclusively to this string. No extra solar timer.
-- The raw external Hue scene-recall monitor has no dedicated tree sensor yet.
-  Direct and qualified correlated homeowner intent uses the existing shared engine;
-  native Hue app dynamic-recall attribution must be separately verified.
+- Dedicated `sensor.christmas_tree_last_recall` uses the same authoritative
+  Hue scene-recall promotion as other surfaces. Deployment requires the matching
+  Home Hue Scene Monitor scope; native Hue app attribution must be verified live.
 - The scope is seasonal: absent/non-isolated room membership disables it.
 
 Acceptance requires CI, verified matching package/observer/renderer deployment, and

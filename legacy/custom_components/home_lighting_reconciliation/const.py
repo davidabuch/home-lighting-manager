@@ -44,6 +44,10 @@ CONTROL = {
     *(f"sensor.{s}_last_recall" for s in ("main_area", "front_eve", "path", "backyard")),
     HLM_DIAGNOSTIC,
 }
+TREE_CONTROL = {
+    "input_boolean.home_lighting_ha_guard_christmas_tree",
+    "sensor.christmas_tree_last_recall",
+}
 
 # Declarative renderer aliases; scope is always resolved from canonical Hue members.
 GROUP_ALIASES = {

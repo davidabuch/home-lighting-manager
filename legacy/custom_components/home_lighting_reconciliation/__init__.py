@@ -22,6 +22,7 @@ from .const import (
     SIGNAL,
     SURFACES,
     TRANSIENTS,
+    TREE_CONTROL,
     TREE_GROUP,
     TREE_LIGHT,
     TREE_SCENE,
@@ -227,7 +228,7 @@ class Adapter:
             entity: dict(info)
             for entity, info in metadata.items()
         }
-        for surface in SURFACES:
+        for surface in self.surfaces():
             owner = owners.get(surface, {})
             if owner.get("manual_entities"):
                 continue
@@ -420,7 +421,7 @@ class Adapter:
             if old and new and old.state == new.state:
                 return
             immediate = True
-        elif entity in CONTROL:
+        elif entity in CONTROL or (entity in TREE_CONTROL and TREE_SURFACE in self.surfaces()):
             if entity == HLM_DIAGNOSTIC:
                 if (
                     old

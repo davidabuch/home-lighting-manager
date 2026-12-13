@@ -15,6 +15,10 @@ from test_effective_rendering import evaluate, touched
 from custom_components.home_lighting_manager.ha_observer import (
     DIAGNOSTIC_ENTITY_ID,
     MANAGED_SURFACE_GROUPS,
+    TREE_GROUP,
+    TREE_LIGHT,
+    TREE_SURFACE,
+    TREE_WINDOW,
 )
 from custom_components.home_lighting_manager.intent_policy import (
     IntentDisposition,
@@ -30,6 +34,10 @@ from custom_components.home_lighting_reconciliation.const import EVALUATORS, TRA
 
 
 async def start(rig, surface):
+    if surface == TREE_SURFACE:
+        rig.members[surface] = [TREE_LIGHT]
+        rig.set(TREE_LIGHT, "off")
+        rig.set(TREE_GROUP, "off", {"entity_id": [TREE_LIGHT]})
     members = tuple(rig.members[surface])
     group = MANAGED_SURFACE_GROUPS[surface]
     for entity in {*TRANSIENTS, *EVALUATORS}:
@@ -45,9 +53,12 @@ async def start(rig, surface):
             scene = scene[0]
         _, info = await rig.renderer.hue.read([scene], [surface])
         for target, action in info[scene]["actions"].items():
-            rig.set(target, "on" if action["action"]["on"]["on"] else "off")
+            rig.set(target, "on" if action["action"]["on"]["on"] else "off",
+                    {"dynamics": "dynamic_palette"} if surface == TREE_SURFACE else None)
 
     rig.hass.services.async_register("scene", "turn_on", physical_scene)
+    if surface == TREE_SURFACE:
+        rig.hass.services.async_register("hue", "activate_scene", physical_scene)
     await rig.hass.async_block_till_done()
     observer = PromotingHomeAssistantShadowObserver(
         rig.hass, [*members, group], dict.fromkeys(members, 250)
@@ -58,7 +69,8 @@ async def start(rig, surface):
             "daily:" + entity, "daily", LayerKind.AUTOMATIC, 1, 0,
             appearance=Appearance(True, brightness=100),
         ))
-    rig.set("input_boolean.home_lighting_" + surface + "_window", "on")
+    rig.set(TREE_WINDOW if surface == TREE_SURFACE else
+            "input_boolean.home_lighting_" + surface + "_window", "on")
 
     async def mark(call):
         accepted = observer.register_renderer_command_consequences(
@@ -547,7 +559,8 @@ async def test_initial_discovery_fanout_is_recovery_then_new_intent_is_eligible(
     from homeassistant.core import HomeAssistant
 
     hass = HomeAssistant(str(tmp_path))
-    group, entity = MANAGED_SURFACE_GROUPS[surface], "light." + surface + "_new_device"
+    group = MANAGED_SURFACE_GROUPS[surface]
+    entity = TREE_LIGHT if surface == TREE_SURFACE else "light." + surface + "_new_device"
     observer = PromotingHomeAssistantShadowObserver(hass, [entity, group], {entity: 250})
     await observer.async_start()
     try:

@@ -213,3 +213,22 @@ async def test_spa_blink_out_of_order_off_then_on_receipts_remain_renderer_owned
         ENTITY, delayed_off
     ).evidence.kind is IntentEvidenceKind.HLM_COMMAND_CONSEQUENCE
     assert observer.runtime.engine.resolve(ENTITY).layer is None
+
+
+@pytest.mark.asyncio
+async def test_closed_guard_delayed_receipt_preserves_direct_user(tmp_path):
+    hass = HomeAssistant(str(tmp_path))
+    hass.states.async_set(GUARD, "on")
+    observer = make_observer(hass)
+    assert observer.register_renderer_command_consequences([ENTITY], GUARD, "off") == 1
+    hass.states.async_set(GUARD, "off")
+    for context, expected in (
+        (Context(), IntentEvidenceKind.HLM_COMMAND_CONSEQUENCE),
+        (Context(user_id="homeowner-user"), IntentEvidenceKind.EXPLICIT_HOMEOWNER_COMMAND),
+    ):
+        observation = observation_from_state_change(
+            ENTITY, State(ENTITY, "on"), State(ENTITY, "off"), context,
+            manual_precedence=SURFACE_MANUAL_PRECEDENCE,
+        )
+        assert observation is not None
+        assert observer._apply_ha_guard_attribution(ENTITY, observation).evidence.kind is expected

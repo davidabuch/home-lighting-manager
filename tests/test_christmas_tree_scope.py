@@ -9,7 +9,7 @@ from custom_components.home_lighting_manager.ha_observer import (
 )
 from custom_components.home_lighting_reconciliation.engine import verify
 
-SCENE = "scene.christmas_tree_christmas_tree_under_the_tree"
+SCENE = "scene.christmas_tree_christmas_tree_precious"
 SURFACE = "christmas_tree"
 WINDOW = "input_boolean.home_lighting_main_area_window"
 

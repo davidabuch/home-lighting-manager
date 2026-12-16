@@ -7,7 +7,7 @@ SURFACES = ("main_area", "front_eve", "path", "backyard")
 TREE_SURFACE = "christmas_tree"
 TREE_LIGHT = "light.festavia_string_lights_1"
 TREE_GROUP = "light.christmas_tree_christmas_tree"
-TREE_SCENE = "scene.christmas_tree_christmas_tree_under_the_tree"
+TREE_SCENE = "scene.christmas_tree_christmas_tree_precious"
 ALL_SURFACES = (*SURFACES, TREE_SURFACE)
 TRANSIENTS = {
     "automation.49ers_live_game_lighting_and_score_celebration": ("main_area", "front_eve"),

@@ -4,7 +4,7 @@ The physical Festavia string is the sole member of the Christmas Tree Hue room.
 Its five Hue segment entities are not independent ownership leaves.
 
 - Daily eligibility is the existing Main Area window (sunset -15 min through 01:59).
-- The baseline is the native Hue “Under the tree” scene, recalled with dynamic playback.
+- The baseline is the native Hue “Precious” scene, recalled with dynamic playback.
 - Holiday, 49ers, Sync, spa, and other surface actions do not target this scope.
 - Use the shared HLM homeowner intent projection, per-target command receipts, release,
   Manual-OFF, 01:59 expiration, and guarded reconciliation. A new evening clears

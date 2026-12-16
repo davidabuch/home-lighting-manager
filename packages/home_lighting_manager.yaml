@@ -363,7 +363,7 @@ script:
         christmas_tree:
           enabled: '{{ christmas_tree_enabled }}'
           owner: '{{ owner_christmas_tree }}'
-          scene: scene.christmas_tree_christmas_tree_under_the_tree
+          scene: scene.christmas_tree_christmas_tree_precious
         main_area:
           owner: '{{ owner_main_area }}'
           scene: '{{ ''scene.holiday_main_area_49ers'' if owner_main_area == ''49ers'' else holiday_main_scene
@@ -847,7 +847,7 @@ script:
           surface: christmas_tree
           expected_owner: daily
           command: scene.turn_on
-          entity_id: scene.christmas_tree_christmas_tree_under_the_tree
+          entity_id: scene.christmas_tree_christmas_tree_precious
 
   home_lighting_christmas_tree_off:
     alias: Home Lighting - Christmas Tree Off
